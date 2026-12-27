@@ -62,6 +62,7 @@ node scripts/smoke-mcp.mjs ..          # 参数是各 craft 仓库的共同父�
 
 | 插件版本 | 上游标签 | 上游提交 | 打包日期 |
 | --- | --- | --- | --- |
+| 0.2.3 | main | `4d57c38aa7eb10e184dc8c2d9525de24b168fdca` | 2026-12-27 |
 | 0.1.4 | v0.11.1 | `2a01226894c6bc58ae4fadcc24a10198d693acaa` | 2026-10-21 |
 | 0.1.3 | v0.11.1 | `2a01226894c6bc58ae4fadcc24a10198d693acaa` | 2026-10-21 |
 | 0.1.2 | — | `05955c08b4fd025f1a09882df72e6dbff1a8148a` | — |
@@ -87,7 +88,7 @@ node scripts/build-wasm.mjs         # trunk build --release → dist/
 
 详细约定见 [AGENTS.md](./AGENTS.md)。
 
-## 当前移植快照（2026-11-25）
+## 当前移植快照（2026-12-27）
 
-当前 `upstream.pin` 固定到 [`59aed4505756`](https://github.com/storytold/effectcraft/commit/59aed45057561ff2ca0e3c27ab849eebbfaf71dc)。
-本次同步包含上游自 `7e2d02562099` 之后的更新；插件发布版本维持不变，发布时再记录发行版本。
+插件 0.2.3 使用上游 0.27.1（`upstream.pin`：[`4d57c38aa7eb`](https://github.com/storytold/effectcraft/commit/4d57c38aa7eb10e184dc8c2d9525de24b168fdca)）。
+接入新版界面框架及窗口关闭流程，继续使用宿主文件对话框。

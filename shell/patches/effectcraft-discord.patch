@@ -11,72 +11,98 @@ index 996817c..b037aac 100644
          cmd!("help.appPage", "EffectCraft Home Page", ["Help"], None, "{}", always, |s, _| open(s, links::APP_PAGE.into())),
          cmd!("help.github", "EffectCraft on GitHub", ["Help"], None, "{}", always, |s, _| open(s, links::GITHUB.into())),
 diff --git a/crates/ui-egui/src/header.rs b/crates/ui-egui/src/header.rs
-index 140a0bb..ea333fa 100644
+index a085dd1..bbc7e59 100644
 --- a/crates/ui-egui/src/header.rs
 +++ b/crates/ui-egui/src/header.rs
-@@ -16,9 +16,9 @@ use effectcraft_engine::geom::vec2 as gv2;
- use effectcraft_engine::project::{LayerId, LayerSource, PropGroup};
- use effectcraft_engine::viewer as vw;
+@@ -18,7 +18,7 @@ use effectcraft_engine::viewer as vw;
  
--/// Draws the Tools bar into `rect`: brand (About), Home, the tool slots with their fly-out
-+/// Draws the Tools bar into `rect`: Home, the tool slots with their fly-out
+ /// Draws the Tools bar into `rect`: brand (About), Home, the tool slots with their fly-out
  /// menus and press-and-hold picks, options for the active tool (shape paint, puppet, roto),
 -/// Snapping, then Discord, GitHub, website, appearance and workspace controls. Clicks apply
 +/// Snapping, then GitHub, website, appearance and workspace controls. Clicks apply
  /// tool, dialog, theme and workspace changes to `app` or run their commands.
  pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
      let t = app.tokens;
-@@ -34,18 +34,10 @@ pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
-     right_side(app, ui, &p, rect, x, cy);
+@@ -317,23 +317,14 @@ fn snapping_toggle(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painte
+     options.right()
  }
  
--/// The brand mark (About) and the Home button; returns the x after them.
-+/// The Home button; returns the x after it. The brand mark (About) is not drawn: the About
-+/// dialog stays reachable from Help.
- fn brand_and_home(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, mut x: f32, cy: f32) -> f32 {
+-/// Keep Discord next to Snapping when the full group would overlap. The other
+-/// buttons continue to the right in the same scrollable row.
++/// Keep the controls to the right of Snapping in the scrollable row.
+ fn right_side(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, right: f32, left: f32, cy: f32) -> f32 {
      let t = app.tokens;
--    let brand = Rect::from_min_size(pos2(x, cy - 12.0), vec2(24.0, 24.0));
--    paint_logo(p, brand);
--    let bresp = ui.interact(brand, egui::Id::unique("brand"), Sense::click());
--    app.auto.add_response("header.about", &bresp, "About EffectCraft");
--    widgets::focus_outline(ui, &bresp, &t);
--    if bresp.on_hover_text(tr("About EffectCraft")).clicked() {
--        app.dialog = Some(Dialog::About);
--    }
--    x += 32.0;
- 
-     let home = Rect::from_min_size(pos2(x, cy - 13.0), vec2(26.0, 26.0));
-     let home_response = widgets::icon_button(ui, home, Icon::Home, app.ui.start_screen, &t, egui::Id::unique("tool-home")).on_hover_text(tr("Home"));
-@@ -295,23 +287,9 @@ fn right_side(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, re
-     workspace_tabs(app, ui, p, rx, left, cy);
- }
- 
--/// The Discord pill and the GitHub and website buttons, right to left from `rx`; returns the new `rx`.
-+/// The GitHub and website buttons, right to left from `rx`; returns the new `rx`.
- fn community_buttons(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, mut rx: f32, cy: f32) -> f32 {
-     let t = app.tokens;
--    // The pill fits its label (icon, gap, text) with even padding: it was a fixed 104 px with the
--    // text at its left, which left a wide gap on the right (#581).
 -    let label = p.layout_no_wrap(tr("Discord").to_string(), Tokens::semibold(12.0), Color32::WHITE);
--    let discord = Rect::from_min_max(pos2(rx - (10.0 + 14.0 + 6.0 + label.size().x + 12.0), cy - 13.0), pos2(rx, cy + 13.0));
+-    let pill_width = 42.0 + label.size().x;
+     // GitHub, website, appearance, separator and workspace menu.
+     let controls = 3.0 * 30.0 + 20.0 + 20.0;
+-    let compact = right - left < controls + 6.0 + pill_width;
+-    let (discord, end) = if compact {
+-        let icon = Rect::from_min_size(pos2(left, cy - 13.0), vec2(30.0, 26.0));
+-        (icon, icon.right() + 6.0 + controls)
+-    } else {
+-        (Rect::from_min_size(pos2(right - pill_width, cy - 13.0), vec2(pill_width, 26.0)), right)
+-    };
+-    discord_button(app, ui, p, discord, (!compact).then_some(label));
+-    let rx = community_links(app, ui, if compact { end } else { discord.left() - 6.0 }, cy);
++    let compact = right - left < controls;
++    let end = right.max(left + controls);
++    let rx = community_links(app, ui, end, cy);
+     let mut rx = appearance_button(app, ui, rx, cy);
+     rx -= 10.0;
+     p.line_segment([pos2(rx, cy - 10.0), pos2(rx, cy + 10.0)], Stroke::new(1.0, t.separator));
+@@ -345,24 +336,6 @@ fn right_side(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, ri
+     end
+ }
+ 
+-fn discord_button(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, discord: Rect, label: Option<std::sync::Arc<egui::Galley>>) {
+-    let cy = discord.center().y;
 -    let dresp = ui.interact(discord, egui::Id::unique("hdr-discord"), Sense::click());
 -    let dc = Color32::from_rgb(0x58, 0x65, 0xf2);
 -    p.rect_filled(discord, 13.0, if dresp.hovered() { dc.gamma_multiply(1.2) } else { dc });
--    icons::paint(p, Rect::from_center_size(pos2(discord.min.x + 17.0, cy), vec2(14.0, 14.0)), Icon::Chat, Color32::WHITE);
--    p.galley(pos2(discord.min.x + 30.0, cy - label.size().y / 2.0), label, Color32::WHITE);
--    app.auto.add("header.discord", discord, "Join the ArtCraft Discord");
+-    let center = if label.is_some() { pos2(discord.min.x + 17.0, cy) } else { discord.center() };
+-    icons::paint(p, Rect::from_center_size(center, vec2(14.0, 14.0)), Icon::Chat, Color32::WHITE);
+-    if let Some(label) = label {
+-        p.galley(pos2(discord.min.x + 30.0, cy - label.size().y / 2.0), label, Color32::WHITE);
+-    }
+-    crate::a11y::button(&dresp, tr("Discord"), ui.is_enabled());
+-    widgets::focus_outline(ui, &dresp, &app.tokens);
+-    app.auto.add_response("header.discord", &dresp, "Join the ArtCraft Discord");
 -    if dresp.on_hover_text(tr("Join the ArtCraft community on Discord")).clicked() {
 -        let _ = app.session.execute("help.discord", json!({}));
 -    }
--    rx = discord.min.x - 6.0;
+-}
+-
+ fn community_links(app: &mut EffectcraftApp, ui: &mut egui::Ui, mut rx: f32, cy: f32) -> f32 {
+     let t = app.tokens;
      for (id, icon, tip, cmd) in
-         [("hdr-github", Icon::Code, "EffectCraft on GitHub", "help.github"), ("hdr-web", Icon::Globe, "EffectCraft on getartcraft.com", "help.appPage")]
-     {
+@@ -997,7 +970,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn narrow_toolbar_keeps_snapping_and_discord_separate() {
++    fn narrow_toolbar_scrolls_without_discord() {
+         let mut app = EffectcraftApp::new(effectcraft_engine::Session::default());
+         app.integrated_titlebar = false;
+         let ctx = egui::Context::default();
+@@ -1015,10 +988,8 @@ mod tests {
+             Rect::from_min_size(pos2(x, y), vec2(w, h))
+         };
+         let options = bounds("header.snappingOptions");
+-        let discord = bounds("header.discord");
+-        assert!(bar.contains_rect(discord) && bar.contains_rect(options));
+-        assert!(options.right() < discord.left());
+-        assert!(app.auto.find("header.github").is_none());
++        assert!(bar.contains_rect(options));
++        assert!(app.auto.find("header.discord").is_none());
+         let wheel = egui::Event::MouseWheel {
+             unit: egui::MouseWheelUnit::Point,
+             delta: vec2(-500.0, 0.0),
 diff --git a/crates/ui-egui/src/panels/dialogs.rs b/crates/ui-egui/src/panels/dialogs.rs
-index 458ce60..6cadf35 100644
+index bef7e2a..978dba9 100644
 --- a/crates/ui-egui/src/panels/dialogs.rs
 +++ b/crates/ui-egui/src/panels/dialogs.rs
-@@ -409,8 +409,7 @@ fn about_main(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, cmd: &mut
+@@ -507,8 +507,7 @@ fn about_main(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, cmd: &mut
      ui.add_space(12.0);
      ui.label(tr("A clean-room, open-source compositor for motion graphics and visual effects: native on macOS, Windows and Linux, and in the browser. Part of the ArtCraft family of creative apps."));
      ui.add_space(14.0);
@@ -87,10 +113,10 @@ index 458ce60..6cadf35 100644
          (Icon::Sparkle, "EffectCraft home page", effectcraft_engine::links::APP_PAGE, "help.appPage"),
          (Icon::Code, "Source code on GitHub", effectcraft_engine::links::GITHUB, "help.github"),
 diff --git a/crates/ui-egui/src/panels/home.rs b/crates/ui-egui/src/panels/home.rs
-index 601f4f1..59f499a 100644
+index 0cc86b6..5d98b56 100644
 --- a/crates/ui-egui/src/panels/home.rs
 +++ b/crates/ui-egui/src/panels/home.rs
-@@ -283,6 +283,7 @@ fn rail_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, rail:
+@@ -278,6 +278,7 @@ fn rail_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, rail:
          }
          y += 38.0;
      }
@@ -98,7 +124,7 @@ index 601f4f1..59f499a 100644
      // Community links at the foot (below the pages when the window is short).
      let links = [
          (Icon::Chat, "Join the ArtCraft Discord", "help.discord"),
-@@ -328,6 +329,7 @@ fn rail_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, rail:
+@@ -323,6 +324,7 @@ fn rail_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, rail:
              let _ = app.session.execute("help.sibling", json!({"app": slug}));
          }
      }
@@ -107,7 +133,7 @@ index 601f4f1..59f499a 100644
  
  /// The Home page: the welcome, quick-start tiles and the recent projects table.
 diff --git a/crates/ui-egui/src/theme.rs b/crates/ui-egui/src/theme.rs
-index e18d834..15754ff 100644
+index dbd1569..d6ac047 100644
 --- a/crates/ui-egui/src/theme.rs
 +++ b/crates/ui-egui/src/theme.rs
 @@ -11,6 +11,15 @@ use egui::FontTweak;
@@ -126,7 +152,7 @@ index e18d834..15754ff 100644
  use serde::{Deserialize, Serialize};
  
  #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-@@ -393,6 +402,12 @@ pub fn install(ctx: &egui::Context, t: &Tokens, language: &str) {
+@@ -373,6 +382,12 @@ pub fn install(ctx: &egui::Context, t: &Tokens, language: &str) {
          stack.push("noto-symbols2".into());
      }
      install_script_fallbacks(&mut fonts, language);
@@ -136,6 +162,6 @@ index e18d834..15754ff 100644
 +    for stack in fonts.families.values_mut() {
 +        stack.extend(extra_fallback_fonts().iter().map(|(n, _)| n.clone()));
 +    }
-     ctx.set_fonts(fonts);
+     craft_ui::fonts::load(ctx, fonts);
      apply_visuals(ctx, t);
  }
