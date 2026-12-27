@@ -9,7 +9,7 @@
 
 ## MCP
 
-插件通过宿主的 **headless MCP 后端**暴露上游 `effectcraft-automation` 的 36 个工具
+插件通过宿主的 **headless MCP 后端**暴露上游 `effectcraft-automation` 的 37 个工具
 （`execute_command` / `get_layer` / `add_effect` / `render_frame` / `ui_*` …），
 不另写一套工具定义：
 

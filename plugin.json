@@ -69,7 +69,8 @@
       "command_run",
       "render_preview",
       "command_batch",
-      "doc_inspect"
+      "doc_inspect",
+      "agent_folders"
     ],
     "resources": [
       "effectcraft://document",
